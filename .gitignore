@@ -1,0 +1,18 @@
+# Environment variables and API keys
+.env
+.streamlit/secrets.toml
+
+# Database files
+learnable.db
+*.db
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environment
+venv/
+.venv/
+
+# IDE settings
+.vscode/
