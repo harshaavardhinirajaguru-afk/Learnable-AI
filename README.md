@@ -1,114 +1,140 @@
-# LearnAble AI 🎓
+# 🎓 LearnAble AI
 
 ### Your Learning. Your Pace. Your Way.
 
-LearnAble AI is an AI-powered personalised programming learning platform designed to make programming education more accessible, interactive, and student-friendly.
+**LearnAble AI** is an AI-powered personalised programming learning
+platform designed to make programming education more accessible,
+interactive, and student-friendly.
 
-It focuses on helping beginner engineering students understand programming concepts rather than simply memorising them.
+It helps beginner engineering students understand programming concepts
+instead of simply memorising them through personalised tutoring,
+adaptive assessments, misconception detection, and interactive coding
+practice.
 
-By combining Generative AI, adaptive learning techniques, and misconception detection, LearnAble AI creates a personalised learning experience based on each student's understanding and progress.
+------------------------------------------------------------------------
 
-## 🚀 Problem Statement
+## 💡 The Problem
 
-Many first-year engineering students struggle to learn programming because of:
+Many first-year engineering students face difficulties learning
+programming due to:
 
-- Complex English programming terminology.
-- Different levels of prior programming knowledge.
-- Traditional learning approaches that focus on memorisation.
-- Difficulty identifying and correcting conceptual misunderstandings.
-- Limited access to personalised learning support.
+-   Complex English programming terminology.
+-   Different levels of prior programming knowledge.
+-   Traditional learning methods focused on memorisation.
+-   Difficulty identifying conceptual misunderstandings.
+-   Lack of personalised learning assistance.
 
-LearnAble AI addresses these challenges through an adaptive and bilingual learning environment.
+LearnAble AI addresses these challenges through an adaptive and
+bilingual learning environment.
 
-## 💡 Key Features
+------------------------------------------------------------------------
 
-### 1. Personalised AI Tutor
-- AI-generated explanations based on the student's learning level.
-- Supports English and Tamil explanations.
-- Provides programming examples and step-by-step guidance.
+## 🚀 Key Features
 
-### 2. Adaptive Quiz Generation
-- Generates personalised multiple-choice quizzes.
-- Evaluates student performance.
-- Helps identify topics that need further attention.
+### 1. 🤖 Personalised AI Tutor
 
-### 3. Intelligent Misconception Detection
-- Analyses student answers.
-- Identifies potential conceptual misunderstandings.
-- Provides targeted explanations and practice questions.
+-   AI-powered programming explanations.
+-   Supports English and Tamil.
+-   Adapts explanations to the student's learning level.
+-   Provides step-by-step programming examples.
 
-### 4. Adaptive Learning Engine
-- Uses learning performance and recorded mistakes.
-- Recommends topics for additional practice.
-- Adjusts suggested difficulty based on student performance.
+### 2. 📝 Adaptive Quiz Generation
 
-### 5. Interactive Coding Playground
-- Provides beginner-friendly Python coding challenges.
-- Evaluates program output.
-- Offers feedback to help students correct mistakes.
+-   Generates personalised MCQ quizzes.
+-   Evaluates student performance.
+-   Identifies topics requiring additional practice.
 
-### 6. Personalised Learning Materials
-- Supports PDF uploads.
-- Extracts educational content from uploaded documents.
-- Provides AI-powered PDF question answering, summarisation, and quiz generation.
+### 3. 🧠 Intelligent Misconception Detection
 
-### 7. Learning Analytics Dashboard
-- Tracks quiz performance.
-- Displays learning history.
-- Highlights topics with recurring learning difficulties.
-- Provides insights into student progress.
+-   Analyses student answers.
+-   Identifies potential conceptual misunderstandings.
+-   Provides corrective explanations.
+-   Generates targeted practice questions.
+
+### 4. 🎯 Adaptive Learning Engine
+
+-   Uses student performance and learning records.
+-   Recommends topics for improvement.
+-   Suggests appropriate difficulty levels.
+
+### 5. 💻 Interactive Coding Playground
+
+-   Provides beginner-friendly Python challenges.
+-   Evaluates program outputs.
+-   Offers feedback to help students correct mistakes.
+
+### 6. 📚 Personalised Learning Materials
+
+-   Supports PDF uploads.
+-   Extracts educational content from documents.
+-   Provides PDF-based question answering.
+-   Generates summaries and practice quizzes.
+
+### 7. 📊 Learning Analytics Dashboard
+
+-   Tracks quiz performance.
+-   Displays learning history.
+-   Identifies recurring learning difficulties.
+-   Provides topic-wise learning insights.
+
+------------------------------------------------------------------------
 
 ## 🛠️ Technology Stack
 
-| Technology | Purpose |
-|---|---|
-| Python | Core application development |
-| Streamlit | Interactive web application |
-| Google Gemini API | Generative AI and personalised tutoring |
-| SQLite | Student profiles and learning records |
-| PyMuPDF | PDF text extraction |
-| Pandas | Data handling and analytics |
+  Technology          Purpose
+  ------------------- -----------------------------------------
+  Python              Core development
+  Streamlit           Web application interface
+  Google Gemini API   Generative AI and personalised tutoring
+  SQLite              Student profiles and learning records
+  PyMuPDF             PDF text extraction
+  Pandas              Data processing and analytics
+
+------------------------------------------------------------------------
 
 ## 🏗️ System Architecture
 
-```text
-             STUDENT
-                |
-                v
-          STREAMLIT UI
-                |
-       +--------+--------+
-       |        |        |
-       v        v        v
-     AI Tutor  Quiz   Playground
-       |        |        |
-       +--------+--------+
-                |
-                v
-       ADAPTIVE LEARNING ENGINE
-                |
-       +--------+--------+
-       |                 |
-       v                 v
- MISCONCEPTION       PERFORMANCE
-   DETECTION           ANALYSIS
-       |                 |
-       +--------+--------+
-                |
-                v
-       PERSONALIZED
-       RECOMMENDATIONS
-                |
-                v
-          SQLITE DATABASE
-                |
-                v
-       LEARNING DASHBOARD
+``` text
+                STUDENT
+                   |
+                   v
+             STREAMLIT UI
+                   |
+       +-----------+-----------+
+       |           |           |
+       v           v           v
+    AI Tutor     Quiz      Playground
+       |           |           |
+       +-----------+-----------+
+                   |
+                   v
+          ADAPTIVE LEARNING
+               ENGINE
+                   |
+       +-----------+-----------+
+       |                       |
+       v                       v
+  MISCONCEPTION            PERFORMANCE
+   DETECTION                ANALYSIS
+       |                       |
+       +-----------+-----------+
+                   |
+                   v
+         PERSONALIZED LEARNING
+           RECOMMENDATIONS
+                   |
+                   v
+             SQLITE DATABASE
+                   |
+                   v
+          LEARNING DASHBOARD
 ```
+
+------------------------------------------------------------------------
 
 ## 📂 Project Structure
 
-```text
+``` text
 LearnAble-AI/
 │
 ├── app.py
@@ -122,63 +148,90 @@ LearnAble-AI/
 │
 ├── requirements.txt
 ├── README.md
+├── LICENSE
 └── .gitignore
 ```
+
+------------------------------------------------------------------------
 
 ## ⚙️ Installation and Setup
 
 ### Prerequisites
 
-- Python 3.10 or later
-- Git
-- Google Gemini API key
+-   Python 3.10 or later
+-   Git
+-   Google Gemini API key
 
-### 1. Clone the repository
+### Step 1: Clone the repository
 
-```bash
-git clone https://github.com/YOUR_USERNAME/LearnAble-AI.git
+``` bash
+git clone https://github.com/harshaavardhinirajaguru-afk/Learnable-AI.git
 ```
 
-### 2. Navigate to the project directory
+### Step 2: Navigate to the project folder
 
-```bash
-cd LearnAble-AI
+``` bash
+cd Learnable-AI
 ```
 
-### 3. Install dependencies
+### Step 3: Install dependencies
 
-```bash
+``` bash
 pip install -r requirements.txt
 ```
 
-### 4. Configure environment variables
+### Step 4: Configure the API key
 
-Create a `.env` file in the project directory:
+Create a `.env` file in the project directory.
 
-```env
+Add:
+
+``` env
 GEMINI_API_KEY=your_api_key_here
 ```
 
-Never upload your API key or `.env` file to GitHub.
+Replace the placeholder with your own Gemini API key.
 
-### 5. Run the application
+**Important:** Never upload your `.env` file or API key to GitHub.
 
-```bash
+### Step 5: Run the application
+
+``` bash
 streamlit run app.py
 ```
 
-The application will open in your browser.
+The application will open in your default browser.
+
+------------------------------------------------------------------------
 
 ## 🎯 Our Vision
 
-LearnAble AI aims to make programming education more inclusive by creating a learning environment where students can learn in a language they understand, at a difficulty level suited to their knowledge, and through feedback that helps them genuinely understand concepts.
+LearnAble AI aims to make programming education more inclusive by
+allowing students to:
 
-**Because learning programming should be about understanding, not memorising.**
+-   Learn in a language they understand.
+-   Progress at their own learning pace.
+-   Identify and overcome misconceptions.
+-   Practise through interactive activities.
+-   Build genuine conceptual understanding.
 
-## 👩‍💻 Developed For
+**Because programming should be about understanding, not memorising.**
 
-GHCI 2027 Hackathon – Accessible Learning Track
+------------------------------------------------------------------------
 
-## 📌 Project Status
+## 🏆 Hackathon Project
 
-Prototype developed with personalised tutoring, adaptive quizzes, misconception detection, coding practice, PDF-based learning, and learning analytics.
+**Event:** GHCI 2027 Hackathon\
+**Track:** Accessible Learning\
+**Project:** LearnAble AI
+
+------------------------------------------------------------------------
+
+## 👩‍💻 Author
+
+Developed as an individual hackathon project.
+
+------------------------------------------------------------------------
+
+⭐ If you find this project interesting, consider giving the repository
+a star!
