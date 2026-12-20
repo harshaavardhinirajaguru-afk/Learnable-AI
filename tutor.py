@@ -1,9 +1,13 @@
+import logging
 import os
+import re
 import time
 
 from dotenv import load_dotenv
 from google import genai
 from google.genai import errors, types
+
+logger = logging.getLogger(__name__)
 
 load_dotenv()
 
@@ -11,6 +15,9 @@ api_key = os.getenv("GEMINI_API_KEY")
 
 if not api_key:
     raise ValueError("Gemini API key not found in .env file")
+
+DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+DEFAULT_TIMEOUT_MS = 30000
 
 
 # ==========================================
@@ -20,33 +27,134 @@ if not api_key:
 client = genai.Client(
     api_key=api_key,
     http_options=types.HttpOptions(
-        timeout=180000,
+        timeout=DEFAULT_TIMEOUT_MS,
         retry_options=types.HttpRetryOptions(
-            attempts=2,
-            initial_delay=2,
-            max_delay=5
+            attempts=1
         )
     )
 )
 
 
 # ==========================================
+# OUTPUT & ERROR HELPERS
+# ==========================================
+
+def clean_ai_markdown(text):
+    """Prevent accidental LaTeX math delimiters from rendering blank gaps."""
+    if not text:
+        return text
+
+    # Split around fenced code blocks so code is never altered
+    parts = re.split(r"(```[\s\S]*?```)", text)
+    cleaned_parts = []
+
+    for index, part in enumerate(parts):
+        if index % 2 == 1:
+            cleaned_parts.append(part)
+            continue
+
+        # Also preserve inline code spans
+        inline_parts = re.split(r"(`[^`\n]+`)", part)
+        cleaned_inline = []
+        for i, segment in enumerate(inline_parts):
+            if i % 2 == 1:
+                cleaned_inline.append(segment)
+                continue
+
+            # Replace display math $$...$$ with fenced text or inline code
+            segment = re.sub(
+                r"\$\$([^$]+?)\$\$",
+                lambda m: f"`{m.group(1).strip()}`",
+                segment,
+            )
+            # Replace simple inline math $x = 5$ with inline code (skip currency like $100)
+            segment = re.sub(
+                r"(?<!\\)\$(?!\s)(\d*\.?\d*\s*[A-Za-z_][^$\n]{0,80}?)(?<!\s)\$(?!\d)",
+                lambda m: f"`{m.group(1).strip()}`",
+                segment,
+            )
+            segment = re.sub(
+                r"(?<!\\)\$(?!\s)([A-Za-z_][^$\n]{0,80}?)(?<!\s)\$(?!\d)",
+                lambda m: f"`{m.group(1).strip()}`",
+                segment,
+            )
+            cleaned_inline.append(segment)
+
+        cleaned_parts.append("".join(cleaned_inline))
+
+    return "".join(cleaned_parts)
+
+
+def format_ai_error(error):
+    """Log raw error details server-side and return a learner-friendly message."""
+    logger.exception("Gemini request failed: %s", error)
+
+    error_code = getattr(error, "code", None)
+    error_text = str(error).lower()
+
+    if error_code == 429 or "resource_exhausted" in error_text or "quota" in error_text:
+        return (
+            "The AI service has temporarily reached its usage limit. "
+            "Please wait a while and try again later."
+        )
+
+    if (
+        error_code in (500, 503, 504)
+        or "unavailable" in error_text
+        or "high demand" in error_text
+        or "overloaded" in error_text
+    ):
+        return (
+            "The AI model is currently experiencing high demand. "
+            "Please try again in a few moments."
+        )
+
+    if (
+        isinstance(error, TimeoutError)
+        or "timeout" in error_text
+        or "timed out" in error_text
+        or "deadline_exceeded" in error_text
+    ):
+        return (
+            "The AI request took too long and timed out. "
+            "Please try again."
+        )
+
+    if error_code in (401, 403) or "api_key" in error_text or "api key" in error_text:
+        return (
+            "The AI service could not be authenticated right now. "
+            "Please contact the app maintainer."
+        )
+
+    return "Something went wrong while contacting the AI service. Please try again."
+
+
+# ==========================================
 # COMMON AI REQUEST HANDLER
 # ==========================================
 
-def generate_ai_response(prompt):
+def generate_ai_response(prompt, timeout_ms=DEFAULT_TIMEOUT_MS, temperature=0.5):
+
+    config = types.GenerateContentConfig(
+        temperature=temperature,
+        http_options=types.HttpOptions(
+            timeout=timeout_ms,
+            retry_options=types.HttpRetryOptions(attempts=1)
+        )
+    )
 
     for attempt in range(2):
 
         try:
 
             response = client.models.generate_content(
-                model="gemini-3.8-flash",
-                contents=prompt
+                model=DEFAULT_MODEL,
+                contents=prompt,
+                config=config
             )
 
             if response and response.text:
-                return response.text.strip()
+                return clean_ai_markdown(response.text.strip())
 
             raise ValueError("Gemini returned an empty response.")
 
@@ -54,15 +162,11 @@ def generate_ai_response(prompt):
 
             error_code = getattr(e, "code", None)
 
-            if error_code == 429:
+            if error_code == 429 or isinstance(e, TimeoutError):
                 raise
 
             if attempt == 0 and error_code in (500, 503, 504):
-                time.sleep(3)
-                continue
-
-            if attempt == 0 and isinstance(e, TimeoutError):
-                time.sleep(3)
+                time.sleep(2)
                 continue
 
             raise
@@ -111,6 +215,7 @@ def explain_topic(
 
     Do not assume prior knowledge.
     Be encouraging and supportive.
+    Write math expressions and variable names in plain text or inline backticks (e.g., `x = 5`), never using LaTeX `$...$` or `$$...$$` delimiters.
 
     Respond in {language}.
     """
@@ -152,6 +257,7 @@ def generate_practice_question(
     3. Use the selected programming language.
     4. Do not provide the answer.
     5. Do not provide hints.
+    6. Write math expressions and variables in plain text or inline backticks, never using LaTeX `$...$` delimiters.
 
     Return only the practice question.
     """
@@ -200,6 +306,7 @@ def analyse_student_answer(
 
     Do not simply provide the correct answer.
     Help the student understand the concept.
+    Write math expressions and variables in plain text or inline backticks, never using LaTeX `$...$` delimiters.
 
     Respond in {language}.
     """
@@ -330,6 +437,7 @@ def analyse_code_submission(
     - Judge the code based on its logic and the challenge.
     - Do not invent execution results.
     - The first line must be one of the exact RESULT labels.
+    - Write math expressions and variables in plain text or inline backticks, never using LaTeX `$...$` delimiters.
     """
 
-    return generate_ai_response(prompt)
+    return generate_ai_response(prompt, timeout_ms=40000, temperature=0.3)

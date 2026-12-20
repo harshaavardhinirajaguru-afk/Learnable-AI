@@ -1,10 +1,10 @@
 import streamlit as st
 
 from misconception import save_playground_attempt
-from tutor import analyse_code_submission
+from tutor import analyse_code_submission, format_ai_error
 
 
-def show_playground(language="English", user_id=None):
+def show_playground(language="English", user_id=None, level="Beginner"):
 
     st.header("💻 AI-Powered Coding & Debugging Sandbox")
 
@@ -211,7 +211,8 @@ def show_playground(language="English", user_id=None):
                         code,
                         selected_challenge,
                         programming_language,
-                        explanation_language=language
+                        explanation_language=language,
+                        level=level
                     )
 
                     # Save feedback in session
@@ -235,7 +236,7 @@ def show_playground(language="English", user_id=None):
                     st.success("Code analysis completed!")
 
                 except Exception as e:
-                    st.error(f"Unable to analyse your code: {e}")
+                    st.error(format_ai_error(e))
 
 
     # Display feedback
@@ -244,6 +245,17 @@ def show_playground(language="English", user_id=None):
         st.divider()
         st.subheader("🧠 AI Code Analysis")
 
-        st.markdown(
-            st.session_state["coding_feedback"]
-        )
+        raw_feedback = st.session_state["coding_feedback"].strip()
+        lines = raw_feedback.splitlines()
+        first_line = lines[0].strip().upper() if lines else ""
+
+        if first_line == "RESULT: CORRECT":
+            st.success("✅ Result: Correct! Your solution solves this challenge.")
+            body = "\n".join(lines[1:]).strip()
+        elif first_line == "RESULT: NEEDS_IMPROVEMENT":
+            st.warning("🛠️ Result: Needs Improvement. Review the feedback below.")
+            body = "\n".join(lines[1:]).strip()
+        else:
+            body = raw_feedback
+
+        st.markdown(body)

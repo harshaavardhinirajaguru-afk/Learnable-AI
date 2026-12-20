@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 from pdf_processor import extract_pdf_text
 import uuid
 
@@ -14,7 +15,8 @@ USER_ID = st.session_state.user_id
 from tutor import (
     explain_topic,
     analyse_student_answer,
-    generate_practice_question
+    generate_practice_question,
+    format_ai_error
 )
 
 from quiz import (
@@ -60,14 +62,25 @@ def open_recommendations():
 
 def start_adaptive_practice():
 
-    adaptive_result = get_adaptive_difficulty(
-    st.session_state.get("current_topic"),
-    st.session_state.get("programming_language"),
-    USER_ID
-)
     selected_topic = st.session_state.get("current_topic")
     selected_language = st.session_state.get(
         "current_programming_language"
+    )
+
+    if (
+        not selected_topic
+        or not selected_language
+        or selected_language == "Select a language"
+    ):
+        st.session_state["adaptive_profile_warning"] = (
+            "Please complete your learning profile and select a topic first."
+        )
+        return
+
+    adaptive_result = get_adaptive_difficulty(
+        selected_topic,
+        selected_language,
+        USER_ID
     )
 
     st.session_state["pending_learning_path"] = {
@@ -101,7 +114,7 @@ st.set_page_config(
     page_title="LearnAble AI",
     page_icon="🎓",
     layout="wide",
-    initial_sidebar_state="collapsed"
+    initial_sidebar_state="expanded"
 )
 
 
@@ -113,6 +126,10 @@ st.markdown("""
 <style>
 
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+
+header[data-testid="stHeader"] {
+    background: transparent !important;
+}
 
 .stApp {
     background:
@@ -147,8 +164,8 @@ st.markdown("""
 }
 
 .block-container {
-    max-width: 1180px;
-    padding-top: 2rem;
+    max-width: 1120px;
+    padding-top: 1.5rem;
 }
 
 h1, h2, h3 {
@@ -156,10 +173,23 @@ h1, h2, h3 {
     font-family: 'Manrope', sans-serif !important;
 }
 
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    background: rgba(255,255,255,.72);
+    border: 1px solid rgba(160,145,205,.32);
+    border-radius: 18px;
+    padding: 0.35rem 0.5rem;
+}
+
+div[data-testid="stAlert"],
+div[data-testid="stMarkdownContainer"] {
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
 div[data-baseweb="select"] > div,
 div[data-testid="stTextInput"] input,
 div[data-testid="stTextArea"] textarea {
-    background: rgba(255,255,255,.85);
+    background: rgba(255,255,255,.88);
     border: 1px solid #d8d1ef;
     border-radius: 13px;
 }
@@ -176,6 +206,15 @@ div[data-testid="stTextArea"] textarea {
         #a17bd0
     );
     padding: .62rem 1.35rem;
+    white-space: normal;
+    line-height: 1.3;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.stButton > button:hover {
+    opacity: 0.92;
+    transform: translateY(-1px);
+    color: white;
 }
 
 section[data-testid="stSidebar"] {
@@ -196,6 +235,14 @@ section[data-testid="stSidebar"] * {
 
 
 # --------------------------------------------------
+# DATABASE INITIALIZATION
+# --------------------------------------------------
+
+create_database()
+create_misconception_table()
+
+
+# --------------------------------------------------
 # SESSION STATE
 # --------------------------------------------------
 
@@ -205,6 +252,31 @@ st.session_state.setdefault("quiz_score", 0)
 st.session_state.setdefault("quiz_version", 0)
 st.session_state.setdefault("quiz_questions", [])
 st.session_state.setdefault("practice_question", "")
+st.session_state.setdefault("saved_name", "")
+st.session_state.setdefault("saved_programming_language", "Select a language")
+st.session_state.setdefault("saved_explanation_language", "Select a language")
+st.session_state.setdefault("saved_level", "Select a level")
+st.session_state.setdefault("tutor_answer", "")
+st.session_state.setdefault("tutor_student_name", "")
+st.session_state.setdefault("misconception_quiz_feedback", "")
+st.session_state.setdefault("understanding_feedback", "")
+st.session_state.setdefault("understanding_topic", "")
+st.session_state.setdefault("understanding_answer", "")
+st.session_state.setdefault("pdf_answer", "")
+
+if not st.session_state.get("profile_hydrated"):
+    db_profile = get_student_profile(USER_ID)
+    if db_profile:
+        db_name, db_exp_lang, db_prog_lang, db_level = db_profile
+        st.session_state["saved_name"] = db_name or ""
+        st.session_state["saved_explanation_language"] = (
+            db_exp_lang or "Select a language"
+        )
+        st.session_state["saved_programming_language"] = (
+            db_prog_lang or "Select a language"
+        )
+        st.session_state["saved_level"] = db_level or "Select a level"
+    st.session_state["profile_hydrated"] = True
 
 
 # --------------------------------------------------
@@ -230,12 +302,14 @@ if pending_tutor:
 
     selected_language = pending_tutor["programming_language"]
 
+    st.session_state["saved_programming_language"] = selected_language
     st.session_state["programming_language"] = selected_language
 
     st.session_state[f"topic_{selected_language}"] = (
         pending_tutor["topic"]
     )
 
+    st.session_state["saved_level"] = pending_tutor["difficulty"]
     st.session_state["level"] = pending_tutor["difficulty"]
 
     st.session_state["tutor_question"] = (
@@ -250,12 +324,14 @@ if pending_path:
 
     selected_language = pending_path["programming_language"]
 
+    st.session_state["saved_programming_language"] = selected_language
     st.session_state["programming_language"] = selected_language
 
     st.session_state[f"topic_{selected_language}"] = (
         pending_path["topic"]
     )
 
+    st.session_state["saved_level"] = pending_path["difficulty"]
     st.session_state["level"] = pending_path["difficulty"]
 
     st.session_state["requested_quiz_difficulty"] = (
@@ -269,14 +345,7 @@ if pending_path:
     st.session_state["quiz_answers"] = {}
     st.session_state["quiz_submitted"] = False
     st.session_state["quiz_score"] = 0
-
-
-# --------------------------------------------------
-# DATABASE INITIALIZATION
-# --------------------------------------------------
-
-create_database()
-create_misconception_table()
+    st.session_state["misconception_quiz_feedback"] = ""
 
 
 # --------------------------------------------------
@@ -289,6 +358,22 @@ page = st.sidebar.radio(
     key="selected_page"
 )
 
+if st.session_state.get("last_rendered_page") != page:
+    st.session_state["last_rendered_page"] = page
+    components.html(
+        """
+        <script>
+        (function() {
+            const doc = window.parent.document;
+            const main = doc.querySelector('section.main') || doc.querySelector('[data-testid="stMain"]');
+            if (main) main.scrollTop = 0;
+            window.parent.scrollTo({top: 0, behavior: 'instant'});
+        })();
+        </script>
+        """,
+        height=0,
+    )
+
 if page == "My Dashboard":
 
     show_dashboard(USER_ID)
@@ -298,17 +383,22 @@ if page == "My Dashboard":
 if page == "Coding Playground":
 
     selected_language = st.session_state.get(
-        "explanation_language",
+        "saved_explanation_language",
         "English"
     )
 
-    if selected_language == "Select a language":
+    if not selected_language or selected_language == "Select a language":
         selected_language = "English"
 
+    selected_level = st.session_state.get("saved_level", "Beginner")
+    if not selected_level or selected_level == "Select a level":
+        selected_level = "Beginner"
+
     show_playground(
-    language=selected_language,
-    user_id=USER_ID
-)
+        language=selected_language,
+        user_id=USER_ID,
+        level=selected_level
+    )
     st.stop()
 
 
@@ -372,32 +462,9 @@ st.divider()
 
 st.header("Let's Start Learning!")
 
-name = st.text_input("Enter your name")
-
-programming_language = st.selectbox(
-    "Choose your programming language",
-    ["Select a language", "Python", "C", "Java"],
-    index=0,
-    key="programming_language"
-)
-
-language = st.selectbox(
-    "Choose your explanation language",
-    ["Select a language", "English", "Tamil"],
-    index=0,
-    key="explanation_language"
-)
-
-st.caption(
-    "🌐 Learn programming in English or Tamil. "
-    "Technical programming terms are preserved and explained "
-    "in simple language to make learning easier."
-)
-
-
-# --------------------------------------------------
-# TOPIC SELECTION
-# --------------------------------------------------
+prog_lang_options = ["Select a language", "Python", "C", "Java"]
+exp_lang_options = ["Select a language", "English", "Tamil"]
+level_options = ["Select a level", "Beginner", "Intermediate", "Advanced"]
 
 topic_options = {
 
@@ -432,73 +499,115 @@ topic_options = {
     ]
 }
 
-topic = None
-
-if programming_language in topic_options:
-
-    topic = st.selectbox(
-        "Choose a programming topic",
-        topic_options[programming_language],
-        key=f"topic_{programming_language}"
+# Re-hydrate widget keys from saved_* when returning from another page
+if "student_name_input" not in st.session_state:
+    st.session_state["student_name_input"] = st.session_state["saved_name"]
+if "programming_language" not in st.session_state:
+    st.session_state["programming_language"] = (
+        st.session_state["saved_programming_language"]
+        if st.session_state["saved_programming_language"] in prog_lang_options
+        else "Select a language"
+    )
+if "explanation_language" not in st.session_state:
+    st.session_state["explanation_language"] = (
+        st.session_state["saved_explanation_language"]
+        if st.session_state["saved_explanation_language"] in exp_lang_options
+        else "Select a language"
+    )
+if "level" not in st.session_state:
+    st.session_state["level"] = (
+        st.session_state["saved_level"]
+        if st.session_state["saved_level"] in level_options
+        else "Select a level"
     )
 
-else:
+with st.container(border=True):
 
-    st.info(
-        "Please select a programming language to continue."
+    profile_col1, profile_col2 = st.columns(2)
+
+    with profile_col1:
+        name = st.text_input(
+            "Enter your name",
+            key="student_name_input"
+        )
+
+        language = st.selectbox(
+            "Choose your explanation language",
+            exp_lang_options,
+            key="explanation_language"
+        )
+
+    with profile_col2:
+        programming_language = st.selectbox(
+            "Choose your programming language",
+            prog_lang_options,
+            key="programming_language"
+        )
+
+        level = st.selectbox(
+            "Choose your learning level",
+            level_options,
+            key="level"
+        )
+
+    # Keep persistent session mirrors up to date
+    st.session_state["saved_name"] = name
+    st.session_state["saved_programming_language"] = programming_language
+    st.session_state["saved_explanation_language"] = language
+    st.session_state["saved_level"] = level
+
+    st.caption(
+        "🌐 Learn programming in English or Tamil. "
+        "Technical programming terms are preserved and explained "
+        "in simple language to make learning easier."
     )
 
+    topic = None
 
-# SAVE CURRENT TOPIC FOR ADAPTIVE ENGINE
+    if programming_language in topic_options:
 
-st.session_state["current_topic"] = topic
-
-st.session_state["current_programming_language"] = (
-    programming_language
-)
-
-
-# =====================================
-# SELECT LEARNING LEVEL
-# =====================================
-
-level = st.selectbox(
-    "Choose your learning level",
-    ["Select a level", "Beginner", "Intermediate", "Advanced"],
-    key="level"
-)
-
-
-# --------------------------------------------------
-# SAVE STUDENT PROFILE
-# --------------------------------------------------
-
-if st.button("💾 Save My Profile"):
-
-    if (
-        not name.strip()
-        or programming_language == "Select a language"
-        or language == "Select a language"
-        or level == "Select a level"
-    ):
-
-        st.warning(
-            "Please complete all your details before saving."
+        topic = st.selectbox(
+            "Choose a programming topic",
+            topic_options[programming_language],
+            key=f"topic_{programming_language}"
         )
 
     else:
 
-        save_student_profile(
-        name,
-        language,
-        programming_language,
-        level,
-        USER_ID
-)
-
-        st.success(
-            "Your profile has been saved successfully! 🎉"
+        st.info(
+            "Please select a programming language to continue."
         )
+
+    # SAVE CURRENT TOPIC FOR ADAPTIVE ENGINE
+    st.session_state["current_topic"] = topic
+    st.session_state["current_programming_language"] = programming_language
+
+    if st.button("💾 Save My Profile"):
+
+        if (
+            not name.strip()
+            or programming_language == "Select a language"
+            or language == "Select a language"
+            or level == "Select a level"
+        ):
+
+            st.warning(
+                "Please complete all your details before saving."
+            )
+
+        else:
+
+            save_student_profile(
+                name.strip(),
+                language,
+                programming_language,
+                level,
+                USER_ID
+            )
+
+            st.success(
+                "Your profile has been saved successfully! 🎉"
+            )
 
 
 st.divider()
@@ -591,8 +700,9 @@ if generate_clicked or auto_generate:
                 st.session_state.quiz_score = 0
                 st.session_state.quiz_version += 1
 
-                # IMPORTANT: Reset PDF quiz mode
+                # IMPORTANT: Reset PDF quiz mode & previous mistake feedback
                 st.session_state.pdf_quiz_mode = False
+                st.session_state.misconception_quiz_feedback = ""
 
                 st.success(
                     f"Your {quiz_difficulty} quiz is ready!"
@@ -600,11 +710,7 @@ if generate_clicked or auto_generate:
 
             except Exception as e:
 
-                st.error(
-                    "Unable to generate quiz. Please try again."
-                )
-
-                st.caption(str(e))
+                st.error(format_ai_error(e))
 st.subheader("📊 Measure Your Learning Improvement")
 
 assessment_type = st.selectbox(
@@ -891,15 +997,14 @@ if st.session_state.quiz_questions:
                             "\n\n".join(mistakes)
                         )
 
-                        st.markdown(feedback)
+                        st.session_state.misconception_quiz_feedback = feedback
 
                     except Exception as e:
 
-                        st.error(
-                            "Unable to generate feedback."
-                        )
+                        st.error(format_ai_error(e))
 
-                        st.caption(str(e))
+            if st.session_state.get("misconception_quiz_feedback"):
+                st.markdown(st.session_state.misconception_quiz_feedback)
 
         else:
 
@@ -920,7 +1025,8 @@ if st.session_state.quiz_questions:
                 "adaptive_difficulty",
                 "adaptive_message",
                 "pdf_quiz_mode",
-                "pdf_quiz_topic"
+                "pdf_quiz_topic",
+                "misconception_quiz_feedback"
             ]:
 
                 st.session_state.pop(key, None)
@@ -1073,23 +1179,22 @@ Help the student understand why the mistakes happened.
                     personalised_question
                 )
 
-                st.success(
-                    f"Welcome, {name}!"
-                )
-
-                st.subheader(
-                    "Your Personalised Explanation"
-                )
-
-                st.markdown(answer)
+                st.session_state.tutor_answer = answer
+                st.session_state.tutor_student_name = name.strip()
 
             except Exception as e:
 
-                st.error(
-                    "Unable to connect to Gemini. Please try again."
-                )
+                st.error(format_ai_error(e))
 
-                st.caption(str(e))
+if st.session_state.get("tutor_answer"):
+
+    st.success(
+        f"Welcome, {st.session_state.get('tutor_student_name') or 'Learner'}!"
+    )
+
+    st.subheader("Your Personalised Explanation")
+
+    st.markdown(st.session_state.tutor_answer)
 
 
 st.divider()
@@ -1146,11 +1251,7 @@ if st.button("✨ Generate My Practice Question"):
 
             except Exception as e:
 
-                st.error(
-                    "Unable to generate your practice question."
-                )
-
-                st.caption(str(e))
+                st.error(format_ai_error(e))
 
 
 practice_question = st.text_area(
@@ -1199,20 +1300,25 @@ if st.button("Analyse My Understanding 🔍"):
                     USER_ID
                 )
 
-                st.subheader("🔍 Your Personalised Feedback")
-                st.markdown(feedback)
+                st.session_state.understanding_feedback = feedback
+                st.session_state.understanding_topic = topic
+                st.session_state.understanding_answer = student_answer
 
                 st.success("Your learning response has been saved!")
 
-                with st.expander("📋 View Your Recorded Learning Evidence"):
-                    st.write("**Topic:**", topic)
-                    st.write("**Your Answer:**", student_answer)
-                    st.markdown(feedback)
-
             except Exception as e:
 
-                st.error("Unable to analyse your answer.")
-                st.caption(str(e))
+                st.error(format_ai_error(e))
+
+if st.session_state.get("understanding_feedback"):
+
+    st.subheader("🔍 Your Personalised Feedback")
+    st.markdown(st.session_state.understanding_feedback)
+
+    with st.expander("📋 View Your Recorded Learning Evidence"):
+        st.write("**Topic:**", st.session_state.get("understanding_topic", topic))
+        st.write("**Your Answer:**", st.session_state.get("understanding_answer", ""))
+        st.markdown(st.session_state.understanding_feedback)
 
 
 # ==================================================
@@ -1256,6 +1362,7 @@ if uploaded_file is not None:
             st.session_state.pdf_file_id = file_id
 
             st.session_state.pdf_summary = ""
+            st.session_state.pdf_answer = ""
 
     else:
 
@@ -1338,19 +1445,17 @@ if uploaded_file is not None:
                             """
                         )
 
-                        st.subheader(
-                            "📖 Your Personalised Explanation"
-                        )
-
-                        st.markdown(answer)
+                        st.session_state.pdf_answer = answer
 
                     except Exception as e:
 
-                        st.error(
-                            "Unable to process your question."
-                        )
+                        st.error(format_ai_error(e))
 
-                        st.caption(str(e))
+        if st.session_state.get("pdf_answer"):
+
+            st.subheader("📖 Your Personalised Explanation")
+
+            st.markdown(st.session_state.pdf_answer)
 
 
         # ==================================================
@@ -1415,11 +1520,7 @@ if uploaded_file is not None:
 
                     except Exception as e:
 
-                        st.error(
-                            "Unable to generate PDF summary."
-                        )
-
-                        st.caption(str(e))
+                        st.error(format_ai_error(e))
 
 
         # DISPLAY GENERATED SUMMARY
@@ -1500,11 +1601,7 @@ if uploaded_file is not None:
 
                     except Exception as e:
 
-                        st.error(
-                            "Unable to generate your PDF quiz."
-                        )
-
-                        st.caption(str(e))
+                        st.error(format_ai_error(e))
 
 
     else:
@@ -1535,6 +1632,10 @@ st.write(
     "explanations and practice difficulty accordingly."
 )
 
+adaptive_warning = st.session_state.pop("adaptive_profile_warning", None)
+if adaptive_warning:
+    st.warning(adaptive_warning)
+
 col1, col2, col3 = st.columns(3)
 
 
@@ -1544,19 +1645,21 @@ col1, col2, col3 = st.columns(3)
 
 with col1:
 
-    st.info("📊 Understand your progress")
+    with st.container(border=True):
 
-    st.write(
-        "View your quiz scores, learning history "
-        "and areas that need improvement."
-    )
+        st.markdown("#### 📊 Understand your progress")
 
-    st.button(
-        "View Dashboard",
-        key="adaptive_dashboard",
-        on_click=open_dashboard,
-        use_container_width=True
-    )
+        st.write(
+            "View your quiz scores, learning history "
+            "and areas that need improvement."
+        )
+
+        st.button(
+            "View Dashboard",
+            key="adaptive_dashboard",
+            on_click=open_dashboard,
+            use_container_width=True
+        )
 
 
 # =====================================
@@ -1565,19 +1668,21 @@ with col1:
 
 with col2:
 
-    st.info("🎯 Adjust question difficulty")
+    with st.container(border=True):
 
-    st.write(
-        "Automatically choose practice difficulty "
-        "based on your latest quiz performance."
-    )
+        st.markdown("#### 🎯 Adjust question difficulty")
 
-    st.button(
-        "Start Adaptive Practice",
-        key="adaptive_practice_button",
-        on_click=start_adaptive_practice,
-        use_container_width=True
-    )
+        st.write(
+            "Automatically choose practice difficulty "
+            "based on your latest quiz performance."
+        )
+
+        st.button(
+            "Start Adaptive Practice",
+            key="adaptive_practice_button",
+            on_click=start_adaptive_practice,
+            use_container_width=True
+        )
 
 
 # =====================================
@@ -1586,66 +1691,22 @@ with col2:
 
 with col3:
 
-    st.info("📚 Recommend topics to practise")
+    with st.container(border=True):
 
-    st.write(
-        "Explore personalised recommendations "
-        "based on your learning progress."
-    )
+        st.markdown("#### 📚 Recommend topics")
 
-    st.button(
-        "View Recommendations",
-        key="adaptive_recommendations",
-        on_click=open_recommendations,
-        use_container_width=True
-    )
+        st.write(
+            "Explore personalised recommendations "
+            "based on your learning progress."
+        )
 
+        st.button(
+            "View Recommendations",
+            key="adaptive_recommendations",
+            on_click=open_recommendations,
+            use_container_width=True
+        )
 
-st.divider()
-
-
-# --------------------------------------------------
-# PERSONALISED RECOMMENDATIONS
-# --------------------------------------------------
-
-st.subheader(
-    "🎯 Your Personalised Learning Recommendations"
-)
-
-recommendations = get_adaptive_recommendations(USER_ID)
-
-
-if recommendations:
-
-    for index, item in enumerate(recommendations):
-
-        with st.container(border=True):
-
-            st.markdown(
-                f"**📌 {item['topic']} — "
-                f"{item['programming_language']}**"
-            )
-
-            st.write(
-                f"Repeated incorrect answers: "
-                f"{item['mistake_count']}"
-            )
-
-            st.warning(
-                item["recommendation"]
-            )
-
-else:
-
-    st.success(
-        "No repeated mistakes detected yet! "
-        "Complete more quizzes to unlock personalised recommendations."
-    )
-
-
-st.caption(
-    "Your learning journey, your pace, your way."
-)
 
 # --------------------------------------------------
 # LEARNING EVIDENCE TRACKER
@@ -1677,15 +1738,22 @@ if evidence:
             )
 
             st.write(
-                f"Language: {record.get('programming_language', 'N/A')}"
+                f"Language: {record.get('programming_language', 'N/A')} "
+                f"| Level: {record.get('level', 'N/A')}"
             )
 
-            st.write(
-                f"Misconception: {record.get('misconception', 'N/A')}"
-            )
+            if record.get("question"):
+                st.write(f"**Question:** {record['question']}")
+
+            if record.get("student_answer"):
+                st.write(f"**Your Answer:** {record['student_answer']}")
+
+            if record.get("explanation"):
+                with st.expander("View Explanation"):
+                    st.markdown(record["explanation"])
 
             st.caption(
-                f"Recorded: {record.get('created_at', 'Date unavailable')}"
+                f"Recorded: {record.get('date', 'Date unavailable')}"
             )
 
 else:
@@ -1698,6 +1766,8 @@ else:
 # --------------------------------------------------
 # EXPLAINABLE PERSONALIZED RECOMMENDATIONS
 # --------------------------------------------------
+
+st.divider()
 
 st.subheader(
     "🎯 Your Personalised Learning Recommendations"
@@ -1714,23 +1784,23 @@ if recommendations:
 
     for index, item in enumerate(recommendations):
 
-        topic = item["topic"]
-        language = item["programming_language"]
+        rec_topic = item["topic"]
+        rec_language = item["programming_language"]
 
         adaptive_result = get_adaptive_difficulty(
-            topic,
-            language,
+            rec_topic,
+            rec_language,
             USER_ID
         )
 
         with st.container(border=True):
 
             st.markdown(
-                f"### 📌 {topic}"
+                f"### 📌 {rec_topic}"
             )
 
             st.caption(
-                f"Programming Language: {language}"
+                f"Programming Language: {rec_language}"
             )
 
             col1, col2 = st.columns(2)
@@ -1785,7 +1855,7 @@ if recommendations:
                 "🚀 Practise This Topic",
                 key=f"practice_recommendation_{index}",
                 on_click=start_recommended_practice,
-                args=(topic, language),
+                args=(rec_topic, rec_language),
                 use_container_width=True
             )
 
@@ -1823,9 +1893,9 @@ if evidence:
 
     for record in evidence:
 
-        topic = record.get("topic", "Unknown")
+        rec_topic = record.get("topic", "Unknown")
 
-        topic_counts[topic] = topic_counts.get(topic, 0) + 1
+        topic_counts[rec_topic] = topic_counts.get(rec_topic, 0) + 1
 
     unique_topics = len(topic_counts)
 
@@ -1856,9 +1926,9 @@ if evidence:
 
     st.subheader("📊 Topic-wise Learning Insights")
 
-    for topic, count in topic_counts.items():
+    for rec_topic, count in topic_counts.items():
 
-        st.write(f"**{topic}**")
+        st.write(f"**{rec_topic}**")
 
         st.progress(
             min(count / max(total_records, 1), 1.0)

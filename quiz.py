@@ -1,6 +1,6 @@
 import json
 from google.genai import types
-from tutor import client
+from tutor import DEFAULT_MODEL, clean_ai_markdown, client
 
 
 # Common settings for faster, controlled Gemini requests
@@ -9,12 +9,32 @@ request_config = types.GenerateContentConfig(
     http_options=types.HttpOptions(
         timeout=45000,
         retry_options=types.HttpRetryOptions(
-            attempts=2,
-            initial_delay=1,
-            max_delay=3
+            attempts=1
         )
     )
 )
+
+json_request_config = types.GenerateContentConfig(
+    temperature=0.4,
+    response_mime_type="application/json",
+    http_options=types.HttpOptions(
+        timeout=45000,
+        retry_options=types.HttpRetryOptions(
+            attempts=1
+        )
+    )
+)
+
+
+def _clean_quiz_questions(questions):
+    for question in questions:
+        question["question"] = clean_ai_markdown(question["question"])
+        question["explanation"] = clean_ai_markdown(question["explanation"])
+        question["options"] = {
+            key: clean_ai_markdown(str(val))
+            for key, val in question["options"].items()
+        }
+    return questions
 
 def generate_quiz(topic, programming_language, language, level):
 
@@ -74,17 +94,13 @@ def generate_quiz(topic, programming_language, language, level):
     The correct_answer must contain only A, B, C, or D.
 
     Do not include Markdown or additional text outside the JSON.
+    Write math expressions in plain text or inline backticks, never using LaTeX `$...$` delimiters.
     """
 
     response = client.models.generate_content(
-        model="gemini-3.8-flash",
+        model=DEFAULT_MODEL,
         contents=prompt,
-        config={
-            "response_mime_type": "application/json",
-            "http_options": {
-                "timeout": 120000
-            }
-        }
+        config=json_request_config
     )
 
     result = json.loads(response.text)
@@ -93,7 +109,7 @@ def generate_quiz(topic, programming_language, language, level):
     if len(questions) != 5:
         raise ValueError("Gemini did not generate exactly 5 questions.")
 
-    return questions
+    return _clean_quiz_questions(questions)
 
 
 def generate_misconception_feedback(topic, language, level, mistakes):
@@ -115,14 +131,16 @@ def generate_misconception_feedback(topic, language, level, mistakes):
 
     Keep the response short and beginner-friendly.
     Use simple Tamil if Tamil is selected.
+    Write math expressions in plain text or inline backticks, never using LaTeX `$...$` delimiters.
     """
 
     response = client.models.generate_content(
-        model="gemini-3.8-flash",
-        contents=prompt
+        model=DEFAULT_MODEL,
+        contents=prompt,
+        config=request_config
     )
 
-    return response.text
+    return clean_ai_markdown(response.text)
 
 # ==========================================
 # GENERATE QUIZ FROM UPLOADED PDF
@@ -194,14 +212,9 @@ def generate_pdf_quiz(
     """
 
     response = client.models.generate_content(
-        model="gemini-3.8-flash",
+        model=DEFAULT_MODEL,
         contents=prompt,
-        config={
-            "response_mime_type": "application/json",
-            "http_options": {
-                "timeout": 120000
-            }
-        }
+        config=json_request_config
     )
 
     result = json.loads(response.text)
@@ -230,4 +243,4 @@ def generate_pdf_quiz(
         ):
             raise ValueError("Invalid quiz question format.")
 
-    return questions
+    return _clean_quiz_questions(questions)
