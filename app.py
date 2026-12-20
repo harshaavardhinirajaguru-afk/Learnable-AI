@@ -256,6 +256,8 @@ st.session_state.setdefault("saved_name", "")
 st.session_state.setdefault("saved_programming_language", "Select a language")
 st.session_state.setdefault("saved_explanation_language", "Select a language")
 st.session_state.setdefault("saved_level", "Select a level")
+st.session_state.setdefault("saved_topic", None)
+st.session_state.setdefault("profile_form_version", 0)
 st.session_state.setdefault("tutor_answer", "")
 st.session_state.setdefault("tutor_student_name", "")
 st.session_state.setdefault("misconception_quiz_feedback", "")
@@ -303,14 +305,9 @@ if pending_tutor:
     selected_language = pending_tutor["programming_language"]
 
     st.session_state["saved_programming_language"] = selected_language
-    st.session_state["programming_language"] = selected_language
-
-    st.session_state[f"topic_{selected_language}"] = (
-        pending_tutor["topic"]
-    )
-
+    st.session_state["saved_topic"] = pending_tutor["topic"]
     st.session_state["saved_level"] = pending_tutor["difficulty"]
-    st.session_state["level"] = pending_tutor["difficulty"]
+    st.session_state["profile_form_version"] += 1
 
     st.session_state["tutor_question"] = (
         f"Please teach me {pending_tutor['topic']} "
@@ -325,14 +322,9 @@ if pending_path:
     selected_language = pending_path["programming_language"]
 
     st.session_state["saved_programming_language"] = selected_language
-    st.session_state["programming_language"] = selected_language
-
-    st.session_state[f"topic_{selected_language}"] = (
-        pending_path["topic"]
-    )
-
+    st.session_state["saved_topic"] = pending_path["topic"]
     st.session_state["saved_level"] = pending_path["difficulty"]
-    st.session_state["level"] = pending_path["difficulty"]
+    st.session_state["profile_form_version"] += 1
 
     st.session_state["requested_quiz_difficulty"] = (
         pending_path["difficulty"]
@@ -359,7 +351,10 @@ page = st.sidebar.radio(
 )
 
 if st.session_state.get("last_rendered_page") != page:
+    previous_page = st.session_state.get("last_rendered_page")
     st.session_state["last_rendered_page"] = page
+    if previous_page is not None and page == "Learn":
+        st.session_state["profile_form_version"] += 1
     components.html(
         """
         <script>
@@ -499,27 +494,25 @@ topic_options = {
     ]
 }
 
-# Re-hydrate widget keys from saved_* when returning from another page
-if "student_name_input" not in st.session_state:
-    st.session_state["student_name_input"] = st.session_state["saved_name"]
-if "programming_language" not in st.session_state:
-    st.session_state["programming_language"] = (
-        st.session_state["saved_programming_language"]
-        if st.session_state["saved_programming_language"] in prog_lang_options
-        else "Select a language"
-    )
-if "explanation_language" not in st.session_state:
-    st.session_state["explanation_language"] = (
-        st.session_state["saved_explanation_language"]
-        if st.session_state["saved_explanation_language"] in exp_lang_options
-        else "Select a language"
-    )
-if "level" not in st.session_state:
-    st.session_state["level"] = (
-        st.session_state["saved_level"]
-        if st.session_state["saved_level"] in level_options
-        else "Select a level"
-    )
+# Re-mount profile widgets with fresh versioned keys when returning to Learn
+# so saved_* values always restore cleanly after navigating away.
+fv = st.session_state["profile_form_version"]
+
+prog_index = (
+    prog_lang_options.index(st.session_state["saved_programming_language"])
+    if st.session_state["saved_programming_language"] in prog_lang_options
+    else 0
+)
+exp_index = (
+    exp_lang_options.index(st.session_state["saved_explanation_language"])
+    if st.session_state["saved_explanation_language"] in exp_lang_options
+    else 0
+)
+level_index = (
+    level_options.index(st.session_state["saved_level"])
+    if st.session_state["saved_level"] in level_options
+    else 0
+)
 
 with st.container(border=True):
 
@@ -528,26 +521,30 @@ with st.container(border=True):
     with profile_col1:
         name = st.text_input(
             "Enter your name",
-            key="student_name_input"
+            value=st.session_state["saved_name"],
+            key=f"profile_name_{fv}"
         )
 
         language = st.selectbox(
             "Choose your explanation language",
             exp_lang_options,
-            key="explanation_language"
+            index=exp_index,
+            key=f"profile_exp_{fv}"
         )
 
     with profile_col2:
         programming_language = st.selectbox(
             "Choose your programming language",
             prog_lang_options,
-            key="programming_language"
+            index=prog_index,
+            key=f"profile_prog_{fv}"
         )
 
         level = st.selectbox(
             "Choose your learning level",
             level_options,
-            key="level"
+            index=level_index,
+            key=f"profile_level_{fv}"
         )
 
     # Keep persistent session mirrors up to date
@@ -566,11 +563,21 @@ with st.container(border=True):
 
     if programming_language in topic_options:
 
+        topics_for_lang = topic_options[programming_language]
+        saved_topic = st.session_state.get("saved_topic")
+        topic_index = (
+            topics_for_lang.index(saved_topic)
+            if saved_topic in topics_for_lang
+            else 0
+        )
+
         topic = st.selectbox(
             "Choose a programming topic",
-            topic_options[programming_language],
-            key=f"topic_{programming_language}"
+            topics_for_lang,
+            index=topic_index,
+            key=f"profile_topic_{programming_language}_{fv}"
         )
+        st.session_state["saved_topic"] = topic
 
     else:
 
